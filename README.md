@@ -1,0 +1,56 @@
+# idea
+
+Turn a project idea into a local Git repository and open a new Codex chat with your original prompt ready to send.
+
+```sh
+idea "Build a tool that sorts research papers by topic"
+```
+
+Run `idea` without arguments to enter your idea interactively. Apple's on-device model suggests an English repository name. If the model is unavailable, you can type a name yourself.
+
+## Install
+
+Use macOS 26 or later with the Swift command line tools, the Foundation Models SDK, Git, and a desktop app that supports [Codex deep links](https://learn.chatgpt.com/docs/reference/commands#deep-links). Enable Apple Intelligence for automatic naming.
+
+```sh
+make install
+```
+
+The executable is installed in `~/.local/bin`. Add that directory to your `PATH` if needed.
+
+## Choose where to create repositories
+
+By default, `idea` creates repositories under `~/Projects`. To change the parent directory, add an export to your shell startup file (for example, `~/.zshrc`) and open a new terminal.
+
+```sh
+export IDEA_ROOT="$HOME/code"
+```
+
+If you use ghq, you can set `IDEA_ROOT` to the directory for your GitHub account.
+
+```sh
+export IDEA_ROOT="$(ghq root)/github.com/$GITHUB_USER"
+```
+
+Set `GITHUB_USER` to your GitHub username before using this example. Pass `--root` to override `IDEA_ROOT` for one command.
+
+## Create a repository
+
+Review the proposed path. Press **Enter** to create the repository, **e** to edit the name, **r** for another suggestion, or **q** to cancel. If the path already exists, choose another name.
+
+After confirmation, `idea` runs `git init` and opens the new directory in Codex. Review the original prompt in the composer and send it when ready. The repository stays local until you publish it.
+
+```sh
+# Choose a different parent directory for this project.
+idea --root ~/experiments "Track my reading habits"
+
+# Supply the first name suggestion.
+idea --name reading-log "Track my reading habits"
+
+# Create the repository without opening Codex.
+idea --no-open "Track my reading habits"
+```
+
+## Test
+
+Run `make test` with Python 3 installed. The tests use temporary directories and inspect the generated deep link without launching Codex.
