@@ -3,6 +3,8 @@ import pty
 import select
 import subprocess
 import tempfile
+import termios
+import time
 import unittest
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -32,7 +34,7 @@ class IdeaTests(unittest.TestCase):
         self.assertEqual((url.scheme, url.netloc), ("codex", "new"))
         self.assertEqual(parse_qs(url.query), {"path": [actual], "prompt": [concept]})
 
-    def test_terminal_editing(self):
+    def edit_in_terminal(self, keys):
         master, slave = pty.openpty()
         self.addCleanup(os.close, master)
         self.addCleanup(os.close, slave)
@@ -51,23 +53,47 @@ class IdeaTests(unittest.TestCase):
                 output.extend(os.read(master, 4096))
             return bytes(output)
 
-        expect(b"build? ")
-        # Move around a Unicode character, insert a line break and edit both lines.
-        os.write(master, "A📚C\x1b[D\x1b[D\x1b[CB\x05\x1b\rxyz\x1b[A!\x1b[B?\r".encode())
-        expect(b"Cancel ")
+        def ready(marker):
+            output = expect(marker)
+            # libedit can print the prompt before switching out of canonical mode.
+            deadline = time.monotonic() + 5
+            while termios.tcgetattr(slave)[3] & termios.ICANON:
+                self.assertLess(time.monotonic(), deadline)
+                time.sleep(0.005)
+            return output
+
+        ready(b"build? ")
+        os.write(master, keys.encode() + b"\r")
+        redraw = ready(b"Cancel ")
         os.write(master, b"\x1b[A\x1b[A\x1b[B\r")
-        expect(b"blank to cancel): ")
+        ready(b"blank to cancel): ")
         # Recall the proposed name and edit both ends.
         os.write(master, b"\x1b[A\x01my-\x05s\x1b[Hnew-\x1b[F-2\r")
-        expect(b"Cancel ")
+        ready(b"Cancel ")
         os.write(master, b"\r")
         output = expect(b"&prompt=")
         self.assertEqual(proc.wait(timeout=5), 0)
         while not output.endswith(b"\n"):
             output += expect(b"\n")
         url = urlsplit(output.decode().splitlines()[-1])
-        self.assertEqual(parse_qs(url.query)["prompt"], ["A📚B!C\nxyz?"])
         self.assertTrue((self.root / "new-my-tools-2/.git").is_dir())
+        return parse_qs(url.query)["prompt"][0], redraw
+
+    def test_terminal_editing(self):
+        # CSI u Shift+Enter between two lines, with edits on both lines.
+        prompt, _ = self.edit_in_terminal("A📚C\x1b[D\x1b[D\x1b[CB\x05\x1b[13;2uxyz\x1b[A!\x1b[B?")
+        self.assertEqual(prompt, "A📚B!C\nxyz?")
+
+    def test_wide_character_redraw(self):
+        # Replace two Japanese characters in the middle, then use xterm Shift+Enter.
+        before = "\u672c\u65e5\u306e"
+        after = "\u30e1\u30e2\u3092\u6574\u7406\u3057\u305f\u3044\u3067\u3059\u3002"
+        replacement = "\u7814\u7a76\u5185\u5bb9"
+        keys = before + "\u4f5c\u696d" + after + "\x01" + "\x1b[C" * 5
+        prompt, redraw = self.edit_in_terminal(keys + "\x7f\x7f" + replacement + "\x05\x1b[27;2;13~next")
+        self.assertEqual(prompt, before + replacement + after + "\nnext")
+        # Insert/delete cell operations can split a double-width glyph.
+        self.assertNotRegex(redraw, rb"\x1b\[[0-9]*[@P]")
 
     def test_default(self):
         env = os.environ.copy()

@@ -14,9 +14,11 @@ Run `idea` without arguments to enter your idea interactively. Apple's on-device
 | --- | --- |
 | Left / Right | Move one character |
 | Ctrl+A / Ctrl+E or Home / End | Jump to the beginning or end |
-| Esc, then Enter | Insert a line break in the project idea |
+| Shift+Enter | Insert a line break in the project idea |
 | Up / Down | Move between lines of the idea |
 | Enter | Submit the current input |
+
+Shift+Enter requires a terminal that sends a distinct key sequence. If it submits the idea, configure Shift+Enter to send `\x1b[13;2u` (hex bytes `1b 5b 31 33 3b 32 75`). The xterm sequence `\x1b[27;2;13~` also works.
 
 At the confirmation prompt, press Up to browse the alternatives and Down to move back toward the default. After choosing **e**, press Up to recall the suggested name for editing.
 

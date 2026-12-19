@@ -22,6 +22,11 @@ static inline char *idea_read(const char *prompt, const char *previous, int menu
     el_set(editor, EL_PROMPT, idea_prompt);
     el_set(editor, EL_EDITOR, "emacs");
     el_set(editor, EL_SIGNAL, 1);
+    // Rewrite changed text instead of shifting terminal cells across wide characters.
+    const char *caps[] = {"ic", "IC", "im", "ei", "dc", "DC"};
+    for (size_t i = 0; i < sizeof(caps) / sizeof(caps[0]); i++) {
+        el_set(editor, EL_SETTC, caps[i], "", NULL);
+    }
     el_set(editor, EL_BIND, "^[[H", "ed-move-to-beg", NULL);
     el_set(editor, EL_BIND, "^[[F", "ed-move-to-end", NULL);
     el_set(editor, EL_BIND, "^[OH", "ed-move-to-beg", NULL);
@@ -34,8 +39,8 @@ static inline char *idea_read(const char *prompt, const char *previous, int menu
         el_set(editor, EL_BIND, "^[OA", "ed-prev-line", NULL);
         el_set(editor, EL_BIND, "^[OB", "ed-next-line", NULL);
         el_set(editor, EL_ADDFN, "idea-newline", "Insert a newline", idea_newline);
-        el_set(editor, EL_BIND, "^[^M", "idea-newline", NULL);
-        el_set(editor, EL_BIND, "^[^J", "idea-newline", NULL);
+        el_set(editor, EL_BIND, "^[[13;2u", "idea-newline", NULL);
+        el_set(editor, EL_BIND, "^[[27;2;13~", "idea-newline", NULL);
     }
 
     History *entries = history_init();
