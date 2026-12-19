@@ -10,6 +10,8 @@ Run `idea` without arguments to enter your idea interactively. Apple's on-device
 
 ## Edit terminal input
 
+Type or paste your idea at the `>` prompt below the question. In terminals that support bracketed paste, you can paste multiple lines, edit them, and press Enter when ready.
+
 | Keys | Action |
 | --- | --- |
 | Left / Right | Move one character |

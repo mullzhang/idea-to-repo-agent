@@ -56,13 +56,21 @@ struct Options {
 }
 
 func ask(_ message: String, previous: String? = nil, menu: Bool = false, multiline: Bool = false) -> String? {
+    if multiline { print(message) }
+    let prompt = multiline ? "> " : message + " "
     if isatty(STDIN_FILENO) != 0 && isatty(STDOUT_FILENO) != 0 {
         fflush(stdout)
-        guard let line = idea_read(message + " ", previous, menu ? 1 : 0, multiline ? 1 : 0) else { return nil }
+        guard let line = idea_read(prompt, previous, menu ? 1 : 0, multiline ? 1 : 0) else { return nil }
         defer { free(line) }
-        return String(cString: line).trimmingCharacters(in: .whitespacesAndNewlines)
+        var text = String(cString: line)
+        if multiline {
+            // Remove only the Enter used to submit, preserving pasted whitespace.
+            if text.last == "\n" { text.removeLast() }
+            return text
+        }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
-    print(message, terminator: " ")
+    print(prompt, terminator: "")
     fflush(stdout)
     return readLine()?.trimmingCharacters(in: .whitespacesAndNewlines)
 }

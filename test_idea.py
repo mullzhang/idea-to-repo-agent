@@ -62,9 +62,11 @@ class IdeaTests(unittest.TestCase):
                 time.sleep(0.005)
             return output
 
-        ready(b"build? ")
+        start = ready(b"> ")
+        self.assertIn(b"What would you like to build?\r\n\x1b[?2004h> ", start)
         os.write(master, keys.encode() + b"\r")
         redraw = ready(b"Cancel ")
+        self.assertIn(b"\x1b[?2004l", redraw)
         os.write(master, b"\x1b[A\x1b[A\x1b[B\r")
         ready(b"blank to cancel): ")
         # Recall the proposed name and edit both ends.
@@ -78,6 +80,16 @@ class IdeaTests(unittest.TestCase):
         url = urlsplit(output.decode().splitlines()[-1])
         self.assertTrue((self.root / "new-my-tools-2/.git").is_dir())
         return parse_qs(url.query)["prompt"][0], redraw
+
+    def test_paste_preserves_indentation_and_trailing_newline(self):
+        prompt, _ = self.edit_in_terminal("\x1b[200~  first\n\n  last\n\x1b[201~")
+        self.assertEqual(prompt, "  first\n\n  last\n")
+
+    def test_multiline_paste(self):
+        paste = "\u4e00\r\n\u4e8c\r\r\u4e09\n" + "abc" * 120 + "\n"
+        keys = "ac\x1b[D\x1b[200~" + paste + "\x1b[201~b"
+        prompt, _ = self.edit_in_terminal(keys)
+        self.assertEqual(prompt, "a\u4e00\n\u4e8c\n\n\u4e09\n" + "abc" * 120 + "\nbc")
 
     def test_terminal_editing(self):
         # CSI u Shift+Enter between two lines, with edits on both lines.
