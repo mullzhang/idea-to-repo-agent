@@ -1,4 +1,6 @@
 import os
+import pty
+import select
 import subprocess
 import tempfile
 import unittest
@@ -29,6 +31,43 @@ class IdeaTests(unittest.TestCase):
         url = urlsplit(output.splitlines()[-1])
         self.assertEqual((url.scheme, url.netloc), ("codex", "new"))
         self.assertEqual(parse_qs(url.query), {"path": [actual], "prompt": [concept]})
+
+    def test_terminal_editing(self):
+        master, slave = pty.openpty()
+        self.addCleanup(os.close, master)
+        self.addCleanup(os.close, slave)
+        proc = subprocess.Popen(
+            [".build/idea-test", "--root", self.root, "--name", "tool"],
+            stdin=slave, stdout=slave, stderr=slave,
+            env=dict(os.environ, TERM="xterm-256color", LC_ALL="en_US.UTF-8"),
+        )
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.kill)
+
+        def expect(marker):
+            output = bytearray()
+            while marker not in output:
+                self.assertTrue(select.select([master], [], [], 5)[0], output)
+                output.extend(os.read(master, 4096))
+            return bytes(output)
+
+        expect(b"build? ")
+        # Move around a Unicode character, insert a line break and edit both lines.
+        os.write(master, "A📚C\x1b[D\x1b[D\x1b[CB\x05\x1b\rxyz\x1b[A!\x1b[B?\r".encode())
+        expect(b"Cancel ")
+        os.write(master, b"\x1b[A\x1b[A\x1b[B\r")
+        expect(b"blank to cancel): ")
+        # Recall the proposed name and edit both ends.
+        os.write(master, b"\x1b[A\x01my-\x05s\x1b[Hnew-\x1b[F-2\r")
+        expect(b"Cancel ")
+        os.write(master, b"\r")
+        output = expect(b"&prompt=")
+        self.assertEqual(proc.wait(timeout=5), 0)
+        while not output.endswith(b"\n"):
+            output += expect(b"\n")
+        url = urlsplit(output.decode().splitlines()[-1])
+        self.assertEqual(parse_qs(url.query)["prompt"], ["A📚B!C\nxyz?"])
+        self.assertTrue((self.root / "new-my-tools-2/.git").is_dir())
 
     def test_default(self):
         env = os.environ.copy()

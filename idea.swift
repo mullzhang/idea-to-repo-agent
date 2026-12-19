@@ -55,7 +55,13 @@ struct Options {
     }
 }
 
-func ask(_ message: String) -> String? {
+func ask(_ message: String, previous: String? = nil, menu: Bool = false, multiline: Bool = false) -> String? {
+    if isatty(STDIN_FILENO) != 0 && isatty(STDOUT_FILENO) != 0 {
+        fflush(stdout)
+        guard let line = idea_read(message + " ", previous, menu ? 1 : 0, multiline ? 1 : 0) else { return nil }
+        defer { free(line) }
+        return String(cString: line).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
     print(message, terminator: " ")
     fflush(stdout)
     return readLine()?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -104,7 +110,7 @@ func choose(_ options: Options, concept: String) async -> URL? {
             } else {
                 print("Repository path: \(target.path)")
                 while true {
-                    guard let answer = ask("[Y] Create  [e] Edit  [r] Suggest another  [q] Cancel") else { return nil }
+                    guard let answer = ask("[Y] Create  [e] Edit  [r] Suggest another  [q] Cancel", menu: true) else { return nil }
                     switch answer.lowercased() {
                     case "", "y", "yes": return target
                     case "q": return nil
@@ -118,7 +124,7 @@ func choose(_ options: Options, concept: String) async -> URL? {
         } else if candidate != nil {
             print("Use up to 80 lowercase letters or digits, with single hyphens between words.")
         }
-        guard let input = ask("Enter a name (/r for a suggestion, blank to cancel):"), !input.isEmpty else { return nil }
+        guard let input = ask("Enter a name (/r for a suggestion, blank to cancel):", previous: candidate), !input.isEmpty else { return nil }
         candidate = input == "/r" ? nil : input
     }
 }
@@ -151,8 +157,9 @@ func launchURL(_ target: URL, concept: String) throws -> String {
 struct Idea {
     static func main() async {
         do {
+            setlocale(LC_CTYPE, "")
             let options = try Options()
-            guard let concept = options.concept ?? ask("What would you like to build?"),
+            guard let concept = options.concept ?? ask("What would you like to build?", multiline: true),
                   !concept.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   let target = await choose(options, concept: concept) else {
                 print("Canceled.")

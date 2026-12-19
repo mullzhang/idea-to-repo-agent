@@ -8,6 +8,18 @@ idea "Build a tool that sorts research papers by topic"
 
 Run `idea` without arguments to enter your idea interactively. Apple's on-device model suggests an English repository name. If the model is unavailable, you can type a name yourself.
 
+## Edit terminal input
+
+| Keys | Action |
+| --- | --- |
+| Left / Right | Move one character |
+| Ctrl+A / Ctrl+E or Home / End | Jump to the beginning or end |
+| Esc, then Enter | Insert a line break in the project idea |
+| Up / Down | Move between lines of the idea |
+| Enter | Submit the current input |
+
+At the confirmation prompt, press Up to browse the alternatives and Down to move back toward the default. After choosing **e**, press Up to recall the suggested name for editing.
+
 ## Install
 
 Use macOS 26 or later with the Swift command line tools, the Foundation Models SDK, Git, and a desktop app that supports [Codex deep links](https://learn.chatgpt.com/docs/reference/commands#deep-links). Enable Apple Intelligence for automatic naming.
